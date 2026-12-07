@@ -50,7 +50,15 @@ model::Game LoadGame(const std::filesystem::path& json_path) {
 
     std::stringstream ss;
     ss << ifs.rdbuf();
-    json::value val = json::parse(ss.str());
+
+    json::value val;
+    try {
+        val = json::parse(ss.str());
+    } catch (const std::exception& ex) {
+        throw std::runtime_error("Failed to parse JSON in "s + json_path.string() + ": "s + ex.what());
+    }
+
+    
     const auto& root_obj = val.as_object();
 
     model::Game game;
