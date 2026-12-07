@@ -102,11 +102,11 @@ Position GameSession::GenerateStartPosition() {
         auto [min_x, max_x] = std::minmax(road.GetStart().x, road.GetEnd().x);
         std::uniform_real_distribution<double> pos_dist(min_x, max_x);
         return {pos_dist(gen_), static_cast<double>(road.GetStart().y)};
-    } else {
-        auto [min_y, max_y] = std::minmax(road.GetStart().y, road.GetEnd().y);
-        std::uniform_real_distribution<double> pos_dist(min_y, max_y);
-        return {static_cast<double>(road.GetStart().x), pos_dist(gen_)};
     }
+
+    auto [min_y, max_y] = std::minmax(road.GetStart().y, road.GetEnd().y);
+    std::uniform_real_distribution<double> pos_dist(min_y, max_y);
+    return {static_cast<double>(road.GetStart().x), pos_dist(gen_)};
 }
 
 std::shared_ptr<Dog> GameSession::AddDog(std::string name) {
