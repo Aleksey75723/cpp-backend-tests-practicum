@@ -45,27 +45,21 @@ void Map::AddRoad(const Road& road) {
 std::vector<Map::RoadBounds> Map::FindRoadsContaining(Position pos) const {
     std::vector<RoadBounds> result;
 
-    Coord base_y = static_cast<Coord>(std::round(pos.y));
-    for (Coord y = base_y - 1; y <= base_y + 1; ++y) {
-        if (auto it = horizontal_roads_.find(y); it != horizontal_roads_.end()) {
-            for (const auto& b : it->second) {
-                if (ContainsPoint(b, pos)) {
-                    result.push_back(b);
+    auto collect_roads = [&result, pos](const auto& roads_map, double coord) {
+        Coord base = static_cast<Coord>(std::round(coord));
+        for (Coord c = base - 1; c <= base + 1; ++c) {
+            if (auto it = roads_map.find(c); it != roads_map.end()) {
+                for (const auto& b : it->second) {
+                    if (ContainsPoint(b, pos)) {
+                        result.push_back(b);
+                    }
                 }
             }
         }
-    }
+    };
 
-    Coord base_x = static_cast<Coord>(std::round(pos.x));
-    for (Coord x = base_x - 1; x <= base_x + 1; ++x) {
-        if (auto it = vertical_roads_.find(x); it != vertical_roads_.end()) {
-            for (const auto& b : it->second) {
-                if (ContainsPoint(b, pos)) {
-                    result.push_back(b);
-                }
-            }
-        }
-    }
+    collect_roads(horizontal_roads_, pos.y);
+    collect_roads(vertical_roads_, pos.x);
 
     return result;
 }
