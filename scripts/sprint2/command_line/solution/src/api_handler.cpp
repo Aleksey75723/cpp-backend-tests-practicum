@@ -24,6 +24,50 @@ std::string DirectionToString(model::Direction dir) {
     return "U";
 }
 
+json::array SerializeRoads(const model::Map::Roads& roads) {
+    json::array roads_arr;
+    for (const auto& road : roads) {
+        json::object r;
+        r["x0"] = road.GetStart().x;
+        r["y0"] = road.GetStart().y;
+        if (road.IsHorizontal()) {
+            r["x1"] = road.GetEnd().x;
+        } else {
+            r["y1"] = road.GetEnd().y;
+        }
+        roads_arr.push_back(std::move(r));
+    }
+    return roads_arr;
+}
+
+json::array SerializeBuildings(const model::Map::Buildings& buildings) {
+    json::array buildings_arr;
+    for (const auto& building : buildings) {
+        json::object b;
+        const auto& bounds = building.GetBounds();
+        b["x"] = bounds.position.x;
+        b["y"] = bounds.position.y;
+        b["w"] = bounds.size.width;
+        b["h"] = bounds.size.height;
+        buildings_arr.push_back(std::move(b));
+    }
+    return buildings_arr;
+}
+
+json::array SerializeOffices(const model::Map::Offices& offices) {
+    json::array offices_arr;
+    for (const auto& office : offices) {
+        json::object o;
+        o["id"] = *office.GetId();
+        o["x"] = office.GetPosition().x;
+        o["y"] = office.GetPosition().y;
+        o["offsetX"] = office.GetOffset().dx;
+        o["offsetY"] = office.GetOffset().dy;
+        offices_arr.push_back(std::move(o));
+    }
+    return offices_arr;
+}
+
 }  // namespace
 
 bool ApiHandler::IsApiRequest(const StringRequest& req) const {
@@ -59,14 +103,14 @@ StringResponse ApiHandler::HandleRequest(const StringRequest& req) {
     if (target == "/api/v1/game/tick") {
         if (!allow_manual_tick_) {
             return MakeJsonResponse(http::status::bad_request,
-                                    ("badRequest", "Invalid endpoint"),
+                                    MakeErrorJson("badRequest", "Invalid endpoint"),
                                     req.version(), req.keep_alive());
         }
         return HandleTick(req);
     }
 
     return MakeJsonResponse(http::status::bad_request,
-                            ("badRequest", "Bad request"),
+                            MakeErrorJson("badRequest", "Bad request"),
                             req.version(), req.keep_alive());
 }
 
@@ -93,51 +137,16 @@ StringResponse ApiHandler::HandleMapsRequest(const StringRequest& req, std::stri
     const model::Map* map = app_.FindMap(model::Map::Id{std::string(map_id_str)});
     if (!map) {
         return MakeJsonResponse(http::status::not_found,
-                                ("mapNotFound", "Map not found"),
+                                MakeErrorJson("mapNotFound", "Map not found"),
                                 req.version(), req.keep_alive(), is_head);
     }
 
     json::object map_obj;
     map_obj["id"] = *map->GetId();
     map_obj["name"] = map->GetName();
-
-    json::array roads_arr;
-    for (const auto& road : map->GetRoads()) {
-        json::object r;
-        r["x0"] = road.GetStart().x;
-        r["y0"] = road.GetStart().y;
-        if (road.IsHorizontal()) {
-            r["x1"] = road.GetEnd().x;
-        } else {
-            r["y1"] = road.GetEnd().y;
-        }
-        roads_arr.push_back(std::move(r));
-    }
-    map_obj["roads"] = std::move(roads_arr);
-
-    json::array buildings_arr;
-    for (const auto& building : map->GetBuildings()) {
-        json::object b;
-        const auto& bounds = building.GetBounds();
-        b["x"] = bounds.position.x;
-        b["y"] = bounds.position.y;
-        b["w"] = bounds.size.width;
-        b["h"] = bounds.size.height;
-        buildings_arr.push_back(std::move(b));
-    }
-    map_obj["buildings"] = std::move(buildings_arr);
-
-    json::array offices_arr;
-    for (const auto& office : map->GetOffices()) {
-        json::object o;
-        o["id"] = *office.GetId();
-        o["x"] = office.GetPosition().x;
-        o["y"] = office.GetPosition().y;
-        o["offsetX"] = office.GetOffset().dx;
-        o["offsetY"] = office.GetOffset().dy;
-        offices_arr.push_back(std::move(o));
-    }
-    map_obj["offices"] = std::move(offices_arr);
+    map_obj["roads"] = SerializeRoads(map->GetRoads());
+    map_obj["buildings"] = SerializeBuildings(map->GetBuildings());
+    map_obj["offices"] = SerializeOffices(map->GetOffices());
 
     return MakeJsonResponse(http::status::ok, json::serialize(map_obj),
                             req.version(), req.keep_alive(), is_head);
@@ -153,13 +162,13 @@ StringResponse ApiHandler::HandleJoinGame(const StringRequest& req) {
         parsed = json::parse(req.body());
     } catch (const std::exception&) {
         return MakeJsonResponse(http::status::bad_request,
-                                ("invalidArgument", "Join game request parse error"),
+                                MakeErrorJson("invalidArgument", "Join game request parse error"),
                                 req.version(), req.keep_alive());
     }
 
     if (!parsed.is_object()) {
         return MakeJsonResponse(http::status::bad_request,
-                                ("invalidArgument", "Join game request parse error"),
+                                MakeErrorJson("invalidArgument", "Join game request parse error"),
                                 req.version(), req.keep_alive());
     }
 
@@ -168,7 +177,7 @@ StringResponse ApiHandler::HandleJoinGame(const StringRequest& req) {
     const auto* map_val = obj.if_contains("mapId");
     if (!name_val || !name_val->is_string() || !map_val || !map_val->is_string()) {
         return MakeJsonResponse(http::status::bad_request,
-                                ("invalidArgument", "Join game request parse error"),
+                                MakeErrorJson("invalidArgument", "Join game request parse error"),
                                 req.version(), req.keep_alive());
     }
 
@@ -185,12 +194,12 @@ StringResponse ApiHandler::HandleJoinGame(const StringRequest& req) {
     } catch (const app::ApplicationError& err) {
         if (err.GetReason() == app::ApplicationErrorReason::InvalidName) {
             return MakeJsonResponse(http::status::bad_request,
-                                    ("invalidArgument", "Invalid name"),
+                                    MakeErrorJson("invalidArgument", "Invalid name"),
                                     req.version(), req.keep_alive());
         }
         if (err.GetReason() == app::ApplicationErrorReason::UnknownMap) {
             return MakeJsonResponse(http::status::not_found,
-                                    ("mapNotFound", "Map not found"),
+                                    MakeErrorJson("mapNotFound", "Map not found"),
                                     req.version(), req.keep_alive());
         }
         throw;
@@ -260,7 +269,7 @@ StringResponse ApiHandler::HandlePlayerAction(const StringRequest& req) {
         auto content_type_it = req.find(http::field::content_type);
         if (content_type_it == req.end() || content_type_it->value() != "application/json") {
             return MakeJsonResponse(http::status::bad_request,
-                                    ("invalidArgument", "Invalid content type"),
+                                    MakeErrorJson("invalidArgument", "Invalid content type"),
                                     req.version(), req.keep_alive());
         }
 
@@ -269,20 +278,20 @@ StringResponse ApiHandler::HandlePlayerAction(const StringRequest& req) {
             parsed = json::parse(req.body());
         } catch (const std::exception&) {
             return MakeJsonResponse(http::status::bad_request,
-                                    ("invalidArgument", "Failed to parse action"),
+                                    MakeErrorJson("invalidArgument", "Failed to parse action"),
                                     req.version(), req.keep_alive());
         }
 
         if (!parsed.is_object()) {
             return MakeJsonResponse(http::status::bad_request,
-                                    ("invalidArgument", "Failed to parse action"),
+                                    MakeErrorJson("invalidArgument", "Failed to parse action"),
                                     req.version(), req.keep_alive());
         }
 
         const auto* move_val = parsed.as_object().if_contains("move");
         if (!move_val || !move_val->is_string()) {
             return MakeJsonResponse(http::status::bad_request,
-                                    ("invalidArgument", "Failed to parse action"),
+                                    MakeErrorJson("invalidArgument", "Failed to parse action"),
                                     req.version(), req.keep_alive());
         }
 
@@ -291,7 +300,7 @@ StringResponse ApiHandler::HandlePlayerAction(const StringRequest& req) {
         } catch (const app::ApplicationError& err) {
             if (err.GetReason() == app::ApplicationErrorReason::InvalidArgument) {
                 return MakeJsonResponse(http::status::bad_request,
-                                        ("invalidArgument", "Failed to parse action"),
+                                        MakeErrorJson("invalidArgument", "Failed to parse action"),
                                         req.version(), req.keep_alive());
             }
             throw;
@@ -354,7 +363,6 @@ StringResponse ApiHandler::HandleTick(const StringRequest& req) {
     return MakeJsonResponse(http::status::ok, "{}", req.version(), req.keep_alive());
 }
 
-
 std::optional<app::Token> ApiHandler::TryExtractToken(const StringRequest& req) {
     auto it = req.find(http::field::authorization);
     if (it == req.end()) {
@@ -410,13 +418,11 @@ StringResponse ApiHandler::MakeMethodNotAllowed(std::string_view allow_methods,
     return res;
 }
 
-
 std::string ApiHandler::MakeErrorJson(std::string_view code, std::string_view message) {
     json::object obj;
     obj["code"] = std::string(code);
     obj["message"] = std::string(message);
     return json::serialize(obj);
 }
-
 
 }  // namespace http_handler
