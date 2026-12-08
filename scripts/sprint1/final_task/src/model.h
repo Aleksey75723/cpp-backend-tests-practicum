@@ -178,11 +178,10 @@ public:
     }
 
     const Map* FindMap(const Map::Id& id) const noexcept {
-        if (auto it = map_id_to_index_.find(id); it != map_id_to_index_.end()) {
-            return &maps_.at(it->second);
-        }
-        return nullptr;
+        auto it = map_id_to_index_.find(id);
+        return it != map_id_to_index_.end() ? &maps_.at(it->second) : nullptr;
     }
+
 
 private:
     using MapIdHasher = util::TaggedHasher<Map::Id>;
