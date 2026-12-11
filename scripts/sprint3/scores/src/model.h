@@ -55,6 +55,11 @@ enum class Direction {
     EAST
 };
 
+struct LootGeneratorConfig {
+    std::chrono::milliseconds period{0};
+    double probability = 0.0;
+};
+
 struct LostObject {
     using Id = util::Tagged<std::size_t, LostObject>;
     Id id{0};
@@ -312,16 +317,16 @@ private:
 
 class GameSession {
 public:
-    using Dogs = std::deque<Dog>;
+    using Dogs = std::deque<std::shared_ptr<Dog>>;
     using LostObjects = std::vector<LostObject>;
-
+	
     GameSession(const Map& map, loot_gen::LootGenerator loot_gen, bool randomize_spawn = false)
         : map_(map)
         , loot_generator_(std::move(loot_gen))
         , randomize_spawn_points_(randomize_spawn) {
     }
 
-    Dog* AddDog(std::string name);
+    std::shared_ptr<Dog> AddDog(std::string name);
     const Dogs& GetDogs() const noexcept {
         return dogs_;
     }
@@ -381,8 +386,15 @@ public:
         return default_bag_capacity_;
     }
 
+    void SetLootGeneratorConfig(LootGeneratorConfig cfg) noexcept {
+        loot_gen_period_ = cfg.period;
+        loot_gen_probability_ = cfg.probability;
+    }
+
     void SetLootGeneratorConfig(double period, double probability) noexcept {
-        loot_gen_period_ = period;
+        loot_gen_period_ = std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::duration<double>(period)
+        );
         loot_gen_probability_ = probability;
     }
 
@@ -390,7 +402,11 @@ public:
         randomize_spawn_points_ = randomize;
     }
 
-    std::shared_ptr<GameSession> FindSession(const Map::Id& id);
+    std::shared_ptr<GameSession> FindOrCreateSession(const Map::Id& id);
+    std::shared_ptr<GameSession> FindSession(const Map::Id& id) {
+        return FindOrCreateSession(id);
+    }
+
     void Tick(std::chrono::milliseconds delta);
 
 private:
@@ -403,7 +419,7 @@ private:
 
     double default_dog_speed_ = 1.0;
     std::size_t default_bag_capacity_ = 3;
-    double loot_gen_period_ = 1.0;
+    std::chrono::milliseconds loot_gen_period_{1000};
     double loot_gen_probability_ = 0.0;
     bool randomize_spawn_points_ = false;
 };
