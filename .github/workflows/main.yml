@@ -30,8 +30,9 @@ jobs:
         run: |
           pip uninstall conan -y --break-system-packages || true
           pip install -U conan==1.66.0 --break-system-packages
-          if [ -f requirements.txt ]; then pip install -r requirements.txt --break-system-packages; fi
-          pip install pytest requests pytest-quickcheck --break-system-packages
+          python3 -m venv ../.venv
+          source ../.venv/bin/activate
+          pip install pytest requests pytest-quickcheck pytest-xprocess docker jsonschema pydantic
           pip show pytest
 
       - name: run tests sprint3 find_return
