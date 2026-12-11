@@ -36,6 +36,11 @@ add_executable(game_server
     src/boost_json.cpp
     src/json_loader.h
     src/json_loader.cpp
+    src/extra_data.h
+    src/application.h
+    src/application.cpp
+    src/players.h
+    src/players.cpp
     src/request_handler.cpp
     src/request_handler.h
     src/api_handler.cpp
