@@ -122,7 +122,7 @@ void Map::AddOffice(Office office) {
     }
 }
 
-geom::Point2D GameSession::GenerateRandomRoadPosition() {
+Position GameSession::GenerateRandomRoadPosition() {
     const auto& roads = map_.GetRoads();
     if (roads.empty()) {
         return {0.0, 0.0};
@@ -143,6 +143,7 @@ geom::Point2D GameSession::GenerateRandomRoadPosition() {
         return {static_cast<double>(start.x), y_dist(gen_)};
     }
 }
+
 
 
 std::shared_ptr<Dog> GameSession::AddDog(std::string name) {
