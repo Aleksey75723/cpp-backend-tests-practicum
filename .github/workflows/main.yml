@@ -32,7 +32,7 @@ jobs:
           pip install -U conan==1.66.0 --break-system-packages
           python3 -m venv ../.venv
           source ../.venv/bin/activate
-          pip install "pytest==7.4.4" requests pytest-quickcheck pytest-xprocess pytest-parallel docker jsonschema pydantic
+          pip install "pytest==7.1.3" "py==1.11.0" "pluggy==1.0.0" requests pytest-quickcheck pytest-xprocess pytest-parallel docker jsonschema pydantic
           pip show pytest
 
       - name: run tests sprint3 find_return
