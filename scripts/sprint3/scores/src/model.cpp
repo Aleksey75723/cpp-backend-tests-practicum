@@ -162,8 +162,7 @@ std::shared_ptr<Dog> GameSession::AddDog(std::string name) {
 }
 
 void GameSession::SpawnLoot(std::chrono::milliseconds delta) {
-    const std::size_t loot_types_count = map_.GetLootTypesCount();
-    if (loot_types_count == 0 || map_.GetRoads().empty()) {
+    if (map_.GetRoads().empty()) {
         return;
     }
 
@@ -177,7 +176,10 @@ void GameSession::SpawnLoot(std::chrono::milliseconds delta) {
         return;
     }
 
-    std::uniform_int_distribution<std::size_t> type_dist(0, loot_types_count - 1);
+    const std::size_t loot_types_count = map_.GetLootTypesCount();
+    std::uniform_int_distribution<std::size_t> type_dist(
+        0, loot_types_count > 0 ? loot_types_count - 1 : 0
+    );
 
     for (unsigned i = 0; i < generated_count; ++i) {
         LostObject obj{
@@ -188,6 +190,7 @@ void GameSession::SpawnLoot(std::chrono::milliseconds delta) {
         lost_objects_.push_back(std::move(obj));
     }
 }
+
 
 void GameSession::Tick(std::chrono::milliseconds delta) {
     double dt = static_cast<double>(delta.count()) / 1000.0;

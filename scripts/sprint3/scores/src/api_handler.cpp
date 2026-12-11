@@ -150,9 +150,8 @@ StringResponse ApiHandler::HandleMapsRequest(const StringRequest& req, std::stri
 
     if (const auto* loot_types = app_.GetLootTypes(map->GetId())) {
         map_obj["lootTypes"] = *loot_types;
-    } else {
-        map_obj["lootTypes"] = json::array{};
-    }
+    } 
+	//else {map_obj["lootTypes"] = json::array{};}
 
     return MakeJsonResponse(http::status::ok, json::serialize(map_obj),
                             req.version(), req.keep_alive(), is_head);
