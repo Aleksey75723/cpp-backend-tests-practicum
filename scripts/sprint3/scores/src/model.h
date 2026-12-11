@@ -1,6 +1,7 @@
 #pragma once
+
 #include <chrono>
-#include <cstdint>
+#include <deque>
 #include <memory>
 #include <random>
 #include <string>
@@ -18,11 +19,13 @@ using Dimension = int;
 using Coord = Dimension;
 
 struct Point {
-    Coord x, y;
+    Coord x = 0;
+    Coord y = 0;
 };
 
 struct Size {
-    Dimension width, height;
+    Dimension width = 0;
+    Dimension height = 0;
 };
 
 struct Rectangle {
@@ -31,7 +34,8 @@ struct Rectangle {
 };
 
 struct Offset {
-    Dimension dx, dy;
+    Dimension dx = 0;
+    Dimension dy = 0;
 };
 
 struct Position {
@@ -52,16 +56,10 @@ enum class Direction {
 };
 
 struct LostObject {
-    using Id = util::Tagged<std::uint64_t, LostObject>;
-
-    Id id;
+    using Id = util::Tagged<std::size_t, LostObject>;
+    Id id{0};
     std::size_t type = 0;
-    Position pos;
-};
-
-struct LootGeneratorConfig {
-    std::chrono::milliseconds period{0};
-    double probability = 0.0;
+    Position pos{0.0, 0.0};
 };
 
 class Road {
@@ -157,13 +155,6 @@ public:
     using Buildings = std::vector<Building>;
     using Offices = std::vector<Office>;
 
-    struct RoadBounds {
-        double min_x;
-        double max_x;
-        double min_y;
-        double max_y;
-    };
-
     Map(Id id, std::string name) noexcept
         : id_(std::move(id))
         , name_(std::move(name)) {
@@ -189,7 +180,9 @@ public:
         return offices_;
     }
 
-    void AddRoad(const Road& road);
+    void AddRoad(const Road& road) {
+        roads_.emplace_back(road);
+    }
 
     void AddBuilding(const Building& building) {
         buildings_.emplace_back(building);
@@ -225,35 +218,30 @@ public:
         return type < loot_values_.size() ? loot_values_[type] : 0;
     }
 
-    std::vector<RoadBounds> FindRoadsContaining(Position pos) const;
-
 private:
-    using OfficeIdToIndex = std::unordered_map<Office::Id, size_t, util::TaggedHasher<Office::Id>>;
+    using OfficeIdToIndex = std::unordered_map<Office::Id, std::size_t, util::TaggedHasher<Office::Id>>;
 
     Id id_;
     std::string name_;
     Roads roads_;
     Buildings buildings_;
-
-    OfficeIdToIndex warehouse_id_to_index_;
     Offices offices_;
+    OfficeIdToIndex warehouse_id_to_index_;
+
     double dog_speed_ = 1.0;
     std::size_t bag_capacity_ = 3;
     std::vector<int> loot_values_;
-
-    std::unordered_map<Coord, std::vector<RoadBounds>> horizontal_roads_;
-    std::unordered_map<Coord, std::vector<RoadBounds>> vertical_roads_;
 };
 
 class Dog {
 public:
-    using Id = util::Tagged<std::uint64_t, Dog>;
+    using Id = util::Tagged<std::uint32_t, Dog>;
     using Bag = std::vector<LostObject>;
 
-    Dog(Id id, std::string name, Position pos) noexcept
-        : id_{std::move(id)}
-        , name_{std::move(name)}
-        , pos_{pos} {
+    Dog(Id id, std::string name, Position pos)
+        : id_(id)
+        , name_(std::move(name))
+        , pos_(pos) {
     }
 
     const Id& GetId() const noexcept {
@@ -264,24 +252,24 @@ public:
         return name_;
     }
 
-    const Position& GetPosition() const noexcept {
+    Position GetPosition() const noexcept {
         return pos_;
-    }
-
-    const Speed& GetSpeed() const noexcept {
-        return speed_;
-    }
-
-    Direction GetDirection() const noexcept {
-        return dir_;
     }
 
     void SetPosition(Position pos) noexcept {
         pos_ = pos;
     }
 
+    Speed GetSpeed() const noexcept {
+        return speed_;
+    }
+
     void SetSpeed(Speed speed) noexcept {
         speed_ = speed;
+    }
+
+    Direction GetDirection() const noexcept {
+        return dir_;
     }
 
     void SetDirection(Direction dir) noexcept {
@@ -315,7 +303,7 @@ public:
 private:
     Id id_;
     std::string name_;
-    Position pos_;
+    Position pos_{0.0, 0.0};
     Speed speed_{0.0, 0.0};
     Direction dir_ = Direction::NORTH;
     Bag bag_;
@@ -324,30 +312,16 @@ private:
 
 class GameSession {
 public:
-    using Dogs = std::vector<std::shared_ptr<Dog>>;
+    using Dogs = std::deque<Dog>;
     using LostObjects = std::vector<LostObject>;
 
-    explicit GameSession(const Map& map, bool randomize_spawn_points = false,
-                         LootGeneratorConfig loot_config = {})
-        : map_{map}
-        , randomize_spawn_points_{randomize_spawn_points}
-        , gen_{std::random_device{}()}
-        , loot_generator_{
-              loot_config.period,
-              loot_config.probability,
-              [this]() {
-                  std::uniform_real_distribution<double> dist(0.0, 1.0);
-                  return dist(gen_);
-              }
-          } {
+    GameSession(const Map& map, loot_gen::LootGenerator loot_gen, bool randomize_spawn = false)
+        : map_(map)
+        , loot_generator_(std::move(loot_gen))
+        , randomize_spawn_points_(randomize_spawn) {
     }
 
-    std::shared_ptr<Dog> AddDog(std::string name);
-
-    const Map& GetMap() const noexcept {
-        return map_;
-    }
-
+    Dog* AddDog(std::string name);
     const Dogs& GetDogs() const noexcept {
         return dogs_;
     }
@@ -356,23 +330,27 @@ public:
         return lost_objects_;
     }
 
+    const Map& GetMap() const noexcept {
+        return map_;
+    }
+
     void Tick(std::chrono::milliseconds delta);
 
 private:
     Position GenerateRandomRoadPosition();
     Position GenerateStartPosition();
-    void MoveDog(Dog& dog, double dt);
+    void MoveDog(Dog& dog, double dt_seconds);
     void HandleCollisions(const std::vector<collision_detector::Gatherer>& gatherers);
     void SpawnLoot(std::chrono::milliseconds delta);
 
     const Map& map_;
+    loot_gen::LootGenerator loot_generator_;
     bool randomize_spawn_points_ = false;
     Dogs dogs_;
     LostObjects lost_objects_;
-    std::uint64_t next_dog_id_ = 0;
-    std::uint64_t next_lost_object_id_ = 0;
-    std::mt19937_64 gen_;
-    loot_gen::LootGenerator loot_generator_;
+    std::uint32_t next_dog_id_ = 0;
+    std::size_t next_lost_object_id_ = 0;
+    std::mt19937 gen_{std::random_device{}()};
 };
 
 class Game {
@@ -385,14 +363,7 @@ public:
         return maps_;
     }
 
-    const Map* FindMap(const Map::Id& id) const noexcept {
-        if (auto it = map_id_to_index_.find(id); it != map_id_to_index_.end()) {
-            return &maps_.at(it->second);
-        }
-        return nullptr;
-    }
-
-    std::shared_ptr<GameSession> FindOrCreateSession(const Map::Id& map_id);
+    const Map* FindMap(const Map::Id& id) const noexcept;
 
     void SetDefaultDogSpeed(double speed) noexcept {
         default_dog_speed_ = speed;
@@ -410,31 +381,31 @@ public:
         return default_bag_capacity_;
     }
 
+    void SetLootGeneratorConfig(double period, double probability) noexcept {
+        loot_gen_period_ = period;
+        loot_gen_probability_ = probability;
+    }
+
     void SetRandomizeSpawnPoints(bool randomize) noexcept {
         randomize_spawn_points_ = randomize;
     }
 
-    void SetLootGeneratorConfig(LootGeneratorConfig config) noexcept {
-        loot_config_ = config;
-    }
-
-    const LootGeneratorConfig& GetLootGeneratorConfig() const noexcept {
-        return loot_config_;
-    }
-
+    std::shared_ptr<GameSession> FindSession(const Map::Id& id);
     void Tick(std::chrono::milliseconds delta);
 
 private:
     using MapIdHasher = util::TaggedHasher<Map::Id>;
-    using MapIdToIndex = std::unordered_map<Map::Id, size_t, MapIdHasher>;
+    using MapIdToIndex = std::unordered_map<Map::Id, std::size_t, MapIdHasher>;
 
-    std::vector<Map> maps_;
+    Maps maps_;
     MapIdToIndex map_id_to_index_;
     std::unordered_map<Map::Id, std::shared_ptr<GameSession>, MapIdHasher> sessions_;
+
     double default_dog_speed_ = 1.0;
     std::size_t default_bag_capacity_ = 3;
+    double loot_gen_period_ = 1.0;
+    double loot_gen_probability_ = 0.0;
     bool randomize_spawn_points_ = false;
-    LootGeneratorConfig loot_config_;
 };
 
 }  // namespace model
