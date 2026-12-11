@@ -122,38 +122,28 @@ void Map::AddOffice(Office office) {
     }
 }
 
-Position GameSession::GenerateRandomRoadPosition() {
+geom::Point2D GameSession::GenerateRandomRoadPosition() {
     const auto& roads = map_.GetRoads();
     if (roads.empty()) {
         return {0.0, 0.0};
     }
 
-    std::uniform_int_distribution<size_t> road_dist(0, roads.size() - 1);
+    std::uniform_int_distribution<std::size_t> road_dist(0, roads.size() - 1);
     const auto& road = roads[road_dist(gen_)];
+    const auto start = road.GetStart();
+    const auto end = road.GetEnd();
+
     if (road.IsHorizontal()) {
-        auto [min_x, max_x] = std::minmax(road.GetStart().x, road.GetEnd().x);
-        std::uniform_real_distribution<double> pos_dist(min_x, max_x);
-        return {pos_dist(gen_), static_cast<double>(road.GetStart().y)};
+        auto [min_x, max_x] = std::minmax(static_cast<double>(start.x), static_cast<double>(end.x));
+        std::uniform_real_distribution<double> x_dist(min_x, max_x);
+        return {x_dist(gen_), static_cast<double>(start.y)};
+    } else {
+        auto [min_y, max_y] = std::minmax(static_cast<double>(start.y), static_cast<double>(end.y));
+        std::uniform_real_distribution<double> y_dist(min_y, max_y);
+        return {static_cast<double>(start.x), y_dist(gen_)};
     }
-
-    auto [min_y, max_y] = std::minmax(road.GetStart().y, road.GetEnd().y);
-    std::uniform_real_distribution<double> pos_dist(min_y, max_y);
-    return {static_cast<double>(road.GetStart().x), pos_dist(gen_)};
 }
 
-Position GameSession::GenerateStartPosition() {
-    const auto& roads = map_.GetRoads();
-    if (roads.empty()) {
-        return {0.0, 0.0};
-    }
-
-    if (!randomize_spawn_points_) {
-        const auto& start = roads.front().GetStart();
-        return {static_cast<double>(start.x), static_cast<double>(start.y)};
-    }
-
-    return GenerateRandomRoadPosition();
-}
 
 std::shared_ptr<Dog> GameSession::AddDog(std::string name) {
     auto dog = std::make_shared<Dog>(Dog::Id{next_dog_id_++}, std::move(name), GenerateStartPosition());
