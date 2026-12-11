@@ -19,12 +19,12 @@ jobs:
       - name: Checkout code & tests
         uses: actions/checkout@v4
 
-      - name: Prepare solution paths for test scripts
+      - name: Copy solutions to expected paths
         run: |
           mkdir -p ../sprint3/problems/find_return/solution
           mkdir -p ../sprint3/problems/scores/solution
-          cp -r sprint3/problems/find_return/solution/* ../sprint3/problems/find_return/solution/
-          cp -r sprint3/problems/scores/solution/* ../sprint3/problems/scores/solution/
+          cp -r scripts/sprint3/find_return/* ../sprint3/problems/find_return/solution/
+          cp -r scripts/sprint3/scores/* ../sprint3/problems/scores/solution/
 
       - name: Install dependencies
         run: |
