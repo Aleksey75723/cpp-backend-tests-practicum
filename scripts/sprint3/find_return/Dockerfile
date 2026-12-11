@@ -1,4 +1,4 @@
-FROM gcc:12-bookworm as build
+FROM gcc:12-bookworm AS build
 
 RUN apt-get update && \
     apt-get install -y \
@@ -20,10 +20,10 @@ RUN cd /app/build && \
     cmake -DCMAKE_BUILD_TYPE=Release .. && \
     cmake --build . -j$(nproc)
 
-FROM ubuntu:22.04 as run
+FROM ubuntu:22.04 AS run
 
 COPY --from=build /app/build/bin/game_server /app/
 COPY ./data /app/data
-COPY ./static /app/static
+RUN mkdir -p /app/static
 
 ENTRYPOINT ["/app/game_server", "--config-file", "/app/data/config.json", "--www-root", "/app/static"]
