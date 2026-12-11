@@ -39,7 +39,6 @@ add_executable(game_server
     src/request_handler.h
     src/api_handler.cpp
     src/api_handler.h
-    src/app.cpp
     src/app.h
     src/logger.cpp
     src/logger.h
