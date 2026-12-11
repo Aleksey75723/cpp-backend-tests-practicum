@@ -144,6 +144,17 @@ Position GameSession::GenerateRandomRoadPosition() {
     }
 }
 
+Position GameSession::GenerateStartPosition() {
+    if (randomize_spawn_points_) {
+        return GenerateRandomRoadPosition();
+    }
+    const auto& roads = map_.GetRoads();
+    if (roads.empty()) {
+        return {0.0, 0.0};
+    }
+    const auto start = roads.front().GetStart();
+    return {static_cast<double>(start.x), static_cast<double>(start.y)};
+}
 
 
 std::shared_ptr<Dog> GameSession::AddDog(std::string name) {
