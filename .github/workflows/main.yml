@@ -23,9 +23,11 @@ jobs:
 
       - name: Install dependencies
         run: |
-          pip uninstall conan -y
-          pip install -U conan==1.66.0
-          pip install -r requirements.txt
+          pip uninstall conan -y --break-system-packages || true
+          pip install -U conan==1.66.0 --break-system-packages
+          if [ -f requirements.txt ]; then pip install -r requirements.txt --break-system-packages; fi
+          if [ -f cpp-backend-tests-practicum/requirements.txt ]; then pip install -r cpp-backend-tests-practicum/requirements.txt --break-system-packages; fi
+          pip install pytest requests pytest-quickcheck --break-system-packages
           pip show pytest
 
       - name: run tests sprint3 find_return
