@@ -57,12 +57,15 @@ private:
 bool IsPointOnRoad(const Road& road, Position pos) {
     const auto start = road.GetStart();
     const auto end = road.GetEnd();
-    auto [min_x, max_x] = std::minmax(static_cast<double>(start.x), static_cast<double>(end.x));
-    auto [min_y, max_y] = std::minmax(static_cast<double>(start.y), static_cast<double>(end.y));
+    const double min_x = std::min(static_cast<double>(start.x), static_cast<double>(end.x));
+    const double max_x = std::max(static_cast<double>(start.x), static_cast<double>(end.x));
+    const double min_y = std::min(static_cast<double>(start.y), static_cast<double>(end.y));
+    const double max_y = std::max(static_cast<double>(start.y), static_cast<double>(end.y));
 
     return pos.x >= min_x - ROAD_HALF_WIDTH && pos.x <= max_x + ROAD_HALF_WIDTH &&
            pos.y >= min_y - ROAD_HALF_WIDTH && pos.y <= max_y + ROAD_HALF_WIDTH;
 }
+
 
 }  // namespace
 
@@ -81,11 +84,13 @@ void Map::AddOffice(Office office) {
     }
 }
 
-Dog* GameSession::AddDog(std::string name) {
+std::shared_ptr<Dog> GameSession::AddDog(std::string name) {
     const Position start_pos = GenerateStartPosition();
-    dogs_.emplace_back(Dog::Id{next_dog_id_++}, std::move(name), start_pos);
-    return &dogs_.back();
+    auto dog = std::make_shared<Dog>(Dog::Id{next_dog_id_++}, std::move(name), start_pos);
+    dogs_.push_back(dog);
+    return dog;
 }
+
 
 Position GameSession::GenerateRandomRoadPosition() {
     const auto& roads = map_.GetRoads();
@@ -99,15 +104,18 @@ Position GameSession::GenerateRandomRoadPosition() {
     const auto end = road.GetEnd();
 
     if (road.IsHorizontal()) {
-        auto [min_x, max_x] = std::minmax(static_cast<double>(start.x), static_cast<double>(end.x));
+        const double min_x = std::min(static_cast<double>(start.x), static_cast<double>(end.x));
+        const double max_x = std::max(static_cast<double>(start.x), static_cast<double>(end.x));
         std::uniform_real_distribution<double> x_dist(min_x, max_x);
         return {x_dist(gen_), static_cast<double>(start.y)};
     } else {
-        auto [min_y, max_y] = std::minmax(static_cast<double>(start.y), static_cast<double>(end.y));
+        const double min_y = std::min(static_cast<double>(start.y), static_cast<double>(end.y));
+        const double max_y = std::max(static_cast<double>(start.y), static_cast<double>(end.y));
         std::uniform_real_distribution<double> y_dist(min_y, max_y);
         return {static_cast<double>(start.x), y_dist(gen_)};
     }
 }
+
 
 Position GameSession::GenerateStartPosition() {
     if (randomize_spawn_points_) {
@@ -148,10 +156,12 @@ void GameSession::MoveDog(Dog& dog, double dt_seconds) {
             break;
         }
 
-        const auto start = road.GetStart();
+               const auto start = road.GetStart();
         const auto end = road.GetEnd();
-        auto [min_x, max_x] = std::minmax(static_cast<double>(start.x), static_cast<double>(end.x));
-        auto [min_y, max_y] = std::minmax(static_cast<double>(start.y), static_cast<double>(end.y));
+        const double min_x = std::min(static_cast<double>(start.x), static_cast<double>(end.x));
+        const double max_x = std::max(static_cast<double>(start.x), static_cast<double>(end.x));
+        const double min_y = std::min(static_cast<double>(start.y), static_cast<double>(end.y));
+        const double max_y = std::max(static_cast<double>(start.y), static_cast<double>(end.y));
 
         Position clamped{
             std::clamp(target.x, min_x - ROAD_HALF_WIDTH, max_x + ROAD_HALF_WIDTH),
@@ -178,9 +188,9 @@ void GameSession::Tick(std::chrono::milliseconds delta) {
     const double dt_seconds = std::chrono::duration<double>(delta).count();
 
     for (auto& dog : dogs_) {
-        const Position start_pos = dog.GetPosition();
-        MoveDog(dog, dt_seconds);
-        const Position end_pos = dog.GetPosition();
+		const Position start_pos = dog->GetPosition();
+		MoveDog(*dog, dt_seconds);
+		const Position end_pos = dog->GetPosition();
 
         gatherers.push_back(collision_detector::Gatherer{
             .start_pos = {start_pos.x, start_pos.y},
@@ -202,7 +212,7 @@ void GameSession::HandleCollisions(const std::vector<collision_detector::Gathere
     const std::size_t bag_capacity = map_.GetBagCapacity();
 
     for (const auto& event : events) {
-        Dog& dog = dogs_[event.gatherer_id];
+           Dog& dog = *dogs_[event.gatherer_id];
 
         if (event.item_id < lost_objects_.size()) {
             if (collected_indices.contains(event.item_id) || dog.IsBagFull(bag_capacity)) {
@@ -282,7 +292,7 @@ const Map* Game::FindMap(const Map::Id& id) const noexcept {
     return nullptr;
 }
 
-std::shared_ptr<GameSession> Game::FindSession(const Map::Id& id) {
+std::shared_ptr<GameSession> Game::FindOrCreateSession(const Map::Id& id) {
     if (auto it = sessions_.find(id); it != sessions_.end()) {
         return it->second;
     }
@@ -297,9 +307,9 @@ std::shared_ptr<GameSession> Game::FindSession(const Map::Id& id) {
     );
 
     auto session = std::make_shared<GameSession>(
-        *map,
-        loot_gen::LootGenerator{period_ms, loot_gen_probability_},
-        randomize_spawn_points_
+	   *map,
+		loot_gen::LootGenerator{loot_gen_period_, loot_gen_probability_},
+		randomize_spawn_points_
     );
     sessions_.emplace(id, session);
     return session;
